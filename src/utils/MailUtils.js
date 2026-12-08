@@ -4,8 +4,8 @@ const mailSend = async(to,subject,text)=>{
 
     const transport = mailer.createTransport({
         auth:{
-            pass:"clur wjvp flmx agvn",          
-            user:"pateljay8091@gmail.com"
+            pass:"",          
+            user:""
         },
         service:"gmail"
     })
