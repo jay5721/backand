@@ -1,4 +1,5 @@
 const userSchema = require("../models/UserModel")
+const mailSend = require("../utils/MailUtils")
 
 //localhost:3000/users
 const getUsers = async(req,res)=>{
@@ -45,8 +46,10 @@ const addUser = async(req,res)=>{
     console.log("req.body...",req.body) //{} json object
     //db.users.insertOne({})
     //userSchema.insertOne(req.body)
+    console.log("file object -",req.file) //path access db..
     try{
         const savedUser = await userSchema.insertOne(req.body)
+        //await mailSend(savedUser.email,"WELCOME MAIL","WELCOME TO JOB OUR PORTAL")
         res.json({
             message:"data saved.",
             data:savedUser
@@ -97,7 +100,7 @@ const updateUser = async(req,res)=>{
     }catch(err){
         res.json({
             message:"error while updating user.",
-            err:err 
+            err:err
         })
     }
 
