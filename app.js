@@ -1,4 +1,5 @@
-const express = require("express");
+require("dotenv").config()
+const express = require("enpm.cmd install dotenvxpress");
 const mongoose = require("mongoose");
 const app = express();
 app.use(express.json());
