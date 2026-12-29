@@ -13,9 +13,12 @@ router.get("/users",testMiddleware("usa"),userController.getUsers)
 router.get("/user/:id",userController.getUserById)
 
 
-router.post("/user",upload.single("file"), userController.addUser)
+//router.post("/user",upload.single("file"), userController.addUser) //please comment it for single image
+router.post("/user",upload.array("file",5), userController.addUser) //keep it for multipule
 //localhost:3000/user/y82u2ipkslsasassass
 router.delete("/user/:id",userController.deleteUser)
 
 router.put("/user/:id",userController.updateUser)
+
+router.post("/login",userController.loginUser)
 module.exports = router

@@ -1,88 +1,120 @@
+const { encryptPassword, comparePassword } = require("../utils/BcryptUtils")
 const userSchema = require("../models/UserModel")
 const mailSend = require("../utils/MailUtils")
+const uploadToCloud = require("../utils/CloudinaryUtils")
 
-//localhost:3000/users
+
+// Get all users
 const getUsers = async(req,res)=>{
-    //db.users.find()
-    const users = await userSchema.find()
+
+    const users = await userSchema.find().select("-password")
+
     res.json({
         message:"users found",
         data:users
     })
-
 }
 
-const getUserById  =async(req,res)=>{
+
+// Get user by ID
+const getUserById = async(req,res)=>{
 
     const id = req.params.id;
-    //db.users.find({_id:id}) //[]
-    const foundUser = await userSchema.findById(id)  //{}
-    console.log(id)
+
+    const foundUser = await userSchema
+        .findById(id)
+        .select("-password")
+
     res.json({
         message:"user found by id",
         data:foundUser
     })
-
-
 }
 
-// const addUser = async(req,res)=>{
 
-//     console.log("req.body...",req.body) //{} json object
-//     //db.users.insertOne({})
-//     //userSchema.insertOne(req.body)
-//     const savedUser = await userSchema.insertOne(req.body)
-//     res.json({
-//         message:"data saved.",
-//         data:savedUser
-//     })
-
-
-// }
-
-//with try catch
+// Add user with multiple file upload
 const addUser = async(req,res)=>{
 
-    console.log("req.body...",req.body) //{} json object
-    //db.users.insertOne({})
-    //userSchema.insertOne(req.body)
-    console.log("file object -",req.file) //path access db..
     try{
-        const savedUser = await userSchema.insertOne(req.body)
-        //await mailSend(savedUser.email,"WELCOME MAIL","WELCOME TO JOB OUR PORTAL")
+
+        if(typeof req.body.password !== "string" || !req.body.password){
+            return res.status(400).json({
+                message:"password is required"
+            })
+        }
+
+        const files = req.files || []
+
+        const cloudinaryResponse = await Promise.all(
+            files.map((file)=>uploadToCloud(file.path))
+        )
+
+        const urls = cloudinaryResponse.map(
+            (file)=>file.secure_url
+        )
+
+        // Password hashing using BcryptUtils
+        req.body.password = await encryptPassword(req.body.password)
+
+        // User data
+        const data = {
+            ...req.body
+        }
+
+        if(urls.length > 0){
+            data.imageURL = urls[0]
+            data.thumbnails = urls
+        }
+
+        // Insert user
+        const savedUser = await userSchema.insertOne(data)
+
+        const userData = savedUser.toObject()
+        delete userData.password
+
+        // await mailSend(savedUser.email,
+        // "WELCOME MAIL","WELCOME TO OUR JOB PORTAL")
+
         res.json({
             message:"data saved.",
-            data:savedUser
+            data:userData
         })
+
     }catch(err){
-        res.json({
-            message:"error while adding user",
-            err:err
+
+        console.log(err)
+
+        res.status(500).json({
+            message:"error while adding user"
         })
-    }    
-
-
+    }
 }
 
+
+// Delete user
 const deleteUser = async(req,res)=>{
 
-    //db.users.deleteOne({_id:"slkasnaaslasjknkla"})
     try{
 
-        const userAfterDelete = await userSchema.findByIdAndDelete(req.params.id)
+        const userAfterDelete = await userSchema
+            .findByIdAndDelete(req.params.id)
+            .select("-password")
+
         res.json({
             message:"user deleted",
             data:userAfterDelete
         })
 
     }catch(err){
-        res.json({
-            message:"error while deleting user",
-            err:err
+
+        res.status(500).json({
+            message:"error while deleting user"
         })
     }
 }
 
+
+// Update user
 const updateUser = async(req,res)=>{
 
     const id = req.params.id;
@@ -90,24 +122,92 @@ const updateUser = async(req,res)=>{
 
     try{
 
-        //const userafterupdate = await userSchema.findByIdAndUpdate(id,data)
-        const userafterupdate = await userSchema.findByIdAndUpdate(id,data,{new:true}) //will return new updated object..
+        if(data.password !== undefined){
+
+            if(typeof data.password !== "string" || !data.password){
+                return res.status(400).json({
+                    message:"invalid password"
+                })
+            }
+
+            data.password = await encryptPassword(data.password)
+        }
+
+        const userafterupdate = await userSchema
+            .findByIdAndUpdate(id,data,{
+                new:true,
+                runValidators:true
+            })
+            .select("-password")
+
         res.json({
             message:"user updated.",
             data:userafterupdate
         })
 
     }catch(err){
-        res.json({
-            message:"error while updating user.",
-            err:err
+
+        res.status(500).json({
+            message:"error while updating user."
         })
     }
-
-
 }
 
+
+// Login user
+const loginUser = async(req,res)=>{
+
+    try{
+
+        const {email,password} = req.body;
+
+        if(typeof email !== "string" || typeof password !== "string"){
+            return res.status(400).json({
+                message:"email and password are required"
+            })
+        }
+
+        const foundUserFromEmail = await userSchema
+            .findOne({email:email})
+            .select("+password")
+
+        if(foundUserFromEmail){
+
+            const isMatch = await comparePassword(
+                password,
+                foundUserFromEmail.password
+            )
+
+            if(isMatch){
+
+                const userData = foundUserFromEmail.toObject()
+                delete userData.password
+
+                return res.status(200).json({
+                    message:"user login success",
+                    data:userData
+                })
+            }
+        }
+
+        res.status(401).json({
+            message:"invalid credentials"
+        })
+
+    }catch(err){
+
+        res.status(500).json({
+            message:"error while login"
+        })
+    }
+}
+
+
 module.exports = {
-    getUsers,getUserById,
-    addUser,deleteUser,updateUser
+    getUsers,
+    getUserById,
+    addUser,
+    deleteUser,
+    updateUser,
+    loginUser
 }

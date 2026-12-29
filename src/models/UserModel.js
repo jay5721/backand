@@ -1,4 +1,5 @@
 //model -->users collection bind
+npm
 const mongoose =require("mongoose")
 const Schema = mongoose.Schema //class 
 
